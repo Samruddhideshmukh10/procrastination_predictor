@@ -1,0 +1,379 @@
+!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Procrastination Predictor</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a12;
+      --surface: #12121e;
+      --card: #181828;
+      --border: rgba(255,255,255,0.07);
+      --accent: #7c5cfc;
+      --accent2: #fc5cf5;
+      --text: #f0eeff;
+      --muted: #8884aa;
+      --low: #2ecc71;
+      --moderate: #f39c12;
+      --high: #e74c3c;
+      --radius: 20px;
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Background blobs ── */
+    .bg-blobs {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    }
+    .blob {
+      position: absolute; border-radius: 50%; filter: blur(120px); opacity: 0.18;
+    }
+    .blob1 { width: 600px; height: 600px; background: var(--accent); top: -200px; left: -150px; animation: drift 12s ease-in-out infinite alternate; }
+    .blob2 { width: 500px; height: 500px; background: var(--accent2); bottom: -200px; right: -100px; animation: drift 15s ease-in-out infinite alternate-reverse; }
+    .blob3 { width: 300px; height: 300px; background: #5cf5c8; top: 40%; left: 50%; animation: drift 10s ease-in-out infinite alternate; }
+    @keyframes drift { from { transform: translate(0,0) scale(1); } to { transform: translate(40px, 30px) scale(1.1); } }
+
+    /* ── Layout ── */
+    .wrapper {
+      position: relative; z-index: 1;
+      max-width: 860px; margin: 0 auto; padding: 48px 24px 80px;
+    }
+
+    /* ── Header ── */
+    header { text-align: center; margin-bottom: 52px; animation: fadeUp .7s ease both; }
+    .badge {
+      display: inline-block; background: rgba(124,92,252,.18); border: 1px solid rgba(124,92,252,.4);
+      color: #b89fff; font-family: 'Syne', sans-serif; font-size: .72rem; font-weight: 600;
+      letter-spacing: .12em; text-transform: uppercase; padding: 6px 18px; border-radius: 100px;
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-family: 'Syne', sans-serif; font-size: clamp(2.2rem, 6vw, 3.6rem);
+      font-weight: 800; line-height: 1.1; letter-spacing: -.02em;
+      background: linear-gradient(135deg, #fff 30%, var(--accent2));
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 14px;
+    }
+    header p { color: var(--muted); font-size: 1.05rem; max-width: 480px; margin: 0 auto; line-height: 1.6; }
+
+    /* ── Card ── */
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 40px 44px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 24px 80px rgba(0,0,0,.4);
+    }
+
+    /* ── Grid ── */
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 32px; }
+    @media(max-width:600px){ .grid { grid-template-columns: 1fr; } }
+
+    .field { display: flex; flex-direction: column; gap: 10px; animation: fadeUp .6s ease both; }
+    .field:nth-child(1){ animation-delay:.05s }
+    .field:nth-child(2){ animation-delay:.1s }
+    .field:nth-child(3){ animation-delay:.15s }
+    .field:nth-child(4){ animation-delay:.2s }
+    .field:nth-child(5){ animation-delay:.25s }
+    .field:nth-child(6){ animation-delay:.3s }
+
+    label {
+      font-family: 'Syne', sans-serif; font-size: .8rem; font-weight: 600;
+      letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+    }
+    label span { color: var(--accent); margin-right: 6px; font-size: 1rem; }
+
+    input[type="number"], select {
+      background: rgba(255,255,255,.05); border: 1px solid var(--border);
+      border-radius: 12px; color: var(--text); font-family: 'DM Sans', sans-serif;
+      font-size: 1rem; padding: 14px 18px; width: 100%;
+      transition: border-color .2s, background .2s;
+      appearance: none;
+    }
+    input[type="number"]:focus, select:focus {
+      outline: none; border-color: var(--accent); background: rgba(124,92,252,.1);
+    }
+    select { cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238884aa' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 16px center; padding-right: 40px; }
+
+    /* ── Stress slider ── */
+    .stress-wrap { grid-column: 1 / -1; }
+    .slider-row { display: flex; align-items: center; gap: 16px; }
+    input[type="range"] {
+      flex: 1; -webkit-appearance: none; appearance: none; height: 6px;
+      background: linear-gradient(to right, var(--accent) 0%, var(--accent) var(--pct, 30%), rgba(255,255,255,.1) var(--pct, 30%));
+      border-radius: 100px; cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%;
+      background: var(--accent); border: 3px solid var(--bg); box-shadow: 0 0 12px rgba(124,92,252,.6);
+      transition: transform .15s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+    .stress-val {
+      font-family: 'Syne', sans-serif; font-size: 1.3rem; font-weight: 800;
+      min-width: 36px; text-align: center;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .stress-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: .7rem; margin-top: 6px; }
+
+    /* ── Submit ── */
+    .submit-wrap { margin-top: 36px; }
+    .btn {
+      width: 100%; padding: 18px; border: none; border-radius: 14px; cursor: pointer;
+      font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 700; letter-spacing: .03em;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff; position: relative; overflow: hidden;
+      transition: transform .15s, box-shadow .15s;
+      box-shadow: 0 8px 32px rgba(124,92,252,.4);
+    }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 16px 40px rgba(124,92,252,.55); }
+    .btn:active { transform: translateY(0); }
+    .btn .btn-text { position: relative; z-index: 1; }
+    .btn::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,.15), transparent);
+      opacity: 0; transition: opacity .2s;
+    }
+    .btn:hover::before { opacity: 1; }
+
+    /* ── Result ── */
+    #result { display: none; margin-top: 36px; animation: popIn .5s cubic-bezier(.34,1.56,.64,1) both; }
+    @keyframes popIn { from { opacity:0; transform: scale(.92) translateY(20px); } to { opacity:1; transform: scale(1) translateY(0); } }
+
+    .result-card {
+      border-radius: var(--radius); padding: 36px 40px; position: relative; overflow: hidden;
+      border: 1px solid rgba(255,255,255,.12);
+    }
+    .result-card.low    { background: linear-gradient(135deg, rgba(46,204,113,.12), rgba(46,204,113,.04)); border-color: rgba(46,204,113,.3); }
+    .result-card.moderate { background: linear-gradient(135deg, rgba(243,156,18,.12), rgba(243,156,18,.04)); border-color: rgba(243,156,18,.3); }
+    .result-card.high   { background: linear-gradient(135deg, rgba(231,76,60,.12), rgba(231,76,60,.04)); border-color: rgba(231,76,60,.3); }
+
+    .result-header { display: flex; align-items: center; gap: 20px; margin-bottom: 28px; }
+    .result-emoji { font-size: 3.2rem; line-height: 1; }
+    .result-title { font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 4px; }
+    .result-level { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; }
+    .result-card.low    .result-level { color: var(--low); }
+    .result-card.moderate .result-level { color: var(--moderate); }
+    .result-card.high   .result-level { color: var(--high); }
+
+    /* Gauge */
+    .gauge-wrap { margin-bottom: 28px; }
+    .gauge-label { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: .8rem; color: var(--muted); }
+    .gauge-track { height: 10px; background: rgba(255,255,255,.08); border-radius: 100px; overflow: hidden; }
+    .gauge-fill { height: 100%; border-radius: 100px; transition: width 1.2s cubic-bezier(.4,0,.2,1); }
+    .result-card.low    .gauge-fill { background: linear-gradient(to right, #27ae60, var(--low)); }
+    .result-card.moderate .gauge-fill { background: linear-gradient(to right, #e67e22, var(--moderate)); }
+    .result-card.high   .gauge-fill { background: linear-gradient(to right, #c0392b, var(--high)); }
+
+    /* Tips */
+    .tips-title { font-family: 'Syne', sans-serif; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: 14px; }
+    .tips-list { display: flex; flex-direction: column; gap: 10px; }
+    .tip {
+      display: flex; align-items: flex-start; gap: 12px;
+      background: rgba(255,255,255,.04); border-radius: 12px; padding: 12px 16px;
+      font-size: .9rem; line-height: 1.5; color: #ccc8e8;
+      animation: fadeUp .4s ease both;
+    }
+    .tip-icon { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
+
+    /* ── Retry ── */
+    .retry-btn {
+      width: 100%; margin-top: 20px; padding: 14px; border-radius: 12px; cursor: pointer;
+      background: transparent; border: 1px solid var(--border); color: var(--muted);
+      font-family: 'Syne', sans-serif; font-size: .9rem; font-weight: 600;
+      letter-spacing: .04em; transition: border-color .2s, color .2s;
+    }
+    .retry-btn:hover { border-color: var(--accent); color: var(--text); }
+
+    /* ── Loader ── */
+    .loader { display: none; text-align: center; padding: 20px; }
+    .spinner {
+      width: 40px; height: 40px; border-radius: 50%; margin: 0 auto 12px;
+      border: 3px solid rgba(124,92,252,.2); border-top-color: var(--accent);
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loader p { color: var(--muted); font-size: .9rem; }
+
+    @keyframes fadeUp { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:translateY(0); } }
+    .fade-in { animation: fadeUp .7s ease both; }
+  </style>
+</head>
+<body>
+  <div class="bg-blobs">
+    <div class="blob blob1"></div>
+    <div class="blob blob2"></div>
+    <div class="blob blob3"></div>
+  </div>
+
+  <div class="wrapper">
+    <header>
+      <div class="badge">🧠 AI-Powered Tool</div>
+      <h1>Procrastination<br>Predictor</h1>
+      <p>Answer 6 quick questions about your daily habits to uncover your procrastination risk level.</p>
+    </header>
+
+    <div class="card fade-in">
+      <div class="grid" id="form-grid">
+        <!-- Study Hours -->
+        <div class="field">
+          <label><span>📚</span>Study Hours / Day</label>
+          <input type="number" id="study_hours" min="0" max="24" step="0.5" placeholder="e.g. 4" />
+        </div>
+        <!-- Sleep Hours -->
+        <div class="field">
+          <label><span>😴</span>Sleep Hours / Night</label>
+          <input type="number" id="sleep_hours" min="0" max="24" step="0.5" placeholder="e.g. 7" />
+        </div>
+        <!-- Screen Time -->
+        <div class="field">
+          <label><span>📱</span>Screen Time (hrs)</label>
+          <input type="number" id="screen_time" min="0" max="24" step="0.5" placeholder="e.g. 5" />
+        </div>
+        <!-- Pending Tasks -->
+        <div class="field">
+          <label><span>📋</span>Pending Tasks</label>
+          <input type="number" id="pending_tasks" min="0" max="100" placeholder="e.g. 8" />
+        </div>
+        <!-- Deadline Urgency -->
+        <div class="field">
+          <label><span>⏰</span>Deadline Urgency</label>
+          <select id="deadline_urgency">
+            <option value="">Select urgency…</option>
+            <option value="Low">Low — plenty of time</option>
+            <option value="Medium">Medium — this week</option>
+            <option value="High">High — very soon</option>
+          </select>
+        </div>
+
+        <!-- Stress Level — full width -->
+        <div class="field stress-wrap">
+          <label><span>🔥</span>Stress Level</label>
+          <div class="slider-row">
+            <input type="range" id="stress_level" min="1" max="10" value="5" style="--pct:44%"/>
+            <div class="stress-val" id="stress-display">5</div>
+          </div>
+          <div class="stress-labels"><span>1 Calm</span><span>5 Neutral</span><span>10 Overwhelmed</span></div>
+        </div>
+      </div>
+
+      <!-- Submit -->
+      <div class="submit-wrap">
+        <button class="btn" onclick="predict()">
+          <span class="btn-text">⚡ Predict My Procrastination</span>
+        </button>
+      </div>
+
+      <!-- Loader -->
+      <div class="loader" id="loader">
+        <div class="spinner"></div>
+        <p>Analysing your habits…</p>
+      </div>
+
+      <!-- Result -->
+      <div id="result">
+        <div class="result-card" id="result-card">
+          <div class="result-header">
+            <div class="result-emoji" id="res-emoji"></div>
+            <div>
+              <div class="result-title">Procrastination Level</div>
+              <div class="result-level" id="res-level"></div>
+            </div>
+          </div>
+
+          <div class="gauge-wrap">
+            <div class="gauge-label">
+              <span>Risk Score</span>
+              <span id="res-pct"></span>
+            </div>
+            <div class="gauge-track">
+              <div class="gauge-fill" id="gauge" style="width:0%"></div>
+            </div>
+          </div>
+
+          <div class="tips-title">💡 Personalised Tips</div>
+          <div class="tips-list" id="tips-list"></div>
+        </div>
+
+        <button class="retry-btn" onclick="reset()">← Try Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const slider = document.getElementById('stress_level');
+    const display = document.getElementById('stress-display');
+    slider.addEventListener('input', () => {
+      display.textContent = slider.value;
+      const pct = ((slider.value - 1) / 9 * 100).toFixed(0);
+      slider.style.setProperty('--pct', pct + '%');
+    });
+
+    const tipIcons = ['🎯','⏱️','📵','💪','🗓️'];
+
+    async function predict() {
+      const fields = {
+        study_hours: document.getElementById('study_hours').value,
+        sleep_hours: document.getElementById('sleep_hours').value,
+        screen_time: document.getElementById('screen_time').value,
+        pending_tasks: document.getElementById('pending_tasks').value,
+        deadline_urgency: document.getElementById('deadline_urgency').value,
+        stress_level: slider.value
+      };
+
+      for (const [k, v] of Object.entries(fields)) {
+        if (!v) { alert('Please fill in all fields.'); return; }
+      }
+
+      document.getElementById('loader').style.display = 'block';
+      document.getElementById('result').style.display = 'none';
+
+      const res = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(fields)
+      });
+      const data = await res.json();
+
+      document.getElementById('loader').style.display = 'none';
+
+      // Populate result
+      const card = document.getElementById('result-card');
+      card.className = 'result-card ' + data.color;
+      document.getElementById('res-emoji').textContent = data.emoji;
+      document.getElementById('res-level').textContent = data.level + ' Procrastination';
+      document.getElementById('res-pct').textContent = data.percentage + '%';
+
+      const gauge = document.getElementById('gauge');
+      gauge.style.width = '0%';
+      setTimeout(() => { gauge.style.width = data.percentage + '%'; }, 50);
+
+      const tipsList = document.getElementById('tips-list');
+      tipsList.innerHTML = '';
+      data.tips.forEach((tip, i) => {
+        const el = document.createElement('div');
+        el.className = 'tip';
+        el.style.animationDelay = (i * 0.07) + 's';
+        el.innerHTML = `<span class="tip-icon">${tipIcons[i]}</span><span>${tip}</span>`;
+        tipsList.appendChild(el);
+      });
+
+      document.getElementById('result').style.display = 'block';
+    }
+
+    function reset() {
+      document.getElementById('result').style.display = 'none';
+    }
+  </script>
+</body>
+</html>
